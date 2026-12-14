@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
-import { capitalizeWords, cleanPhone, formatWhatsApp, validateEmail, validateWhatsApp } from '@/lib/utils';
+import { cleanPhone, formatWhatsApp, validateEmail, validateWhatsApp } from '@/lib/utils';
+import CitySelect from '../CitySelect';
 import Heading from '../Heading';
 import { Check } from '../OptionCard';
 import QuizButton from '../QuizButton';
@@ -40,7 +41,7 @@ export default function FinalFormScreen({ answers, updateAnswers, onSubmit, subm
     else if (!validateWhatsApp(answers.whatsapp)) e.whatsapp = 'WhatsApp inválido. Informe DDD + número.';
     if (!answers.email.trim()) e.email = 'Informe seu e-mail.';
     else if (!validateEmail(answers.email)) e.email = 'Formato de e-mail inválido.';
-    if (!answers.city.trim()) e.city = 'Informe a cidade.';
+    if (!answers.city.trim()) e.city = 'Selecione a cidade.';
     if (!answers.state) e.state = 'Selecione o estado.';
     if (!answers.privacyConsent) e.consent = 'Aceite o termo para continuar.';
     setErrors(e);
@@ -58,7 +59,7 @@ export default function FinalFormScreen({ answers, updateAnswers, onSubmit, subm
     <div ref={form} className="flex flex-col gap-9">
       <Heading intro={`${answers.firstName}, agora falta pouco.`} title="Agendar *consultoria*" />
 
-      <div className="grid gap-x-5 gap-y-7 sm:grid-cols-2">
+      <div className="relative z-10 grid gap-x-5 gap-y-7 sm:grid-cols-2">
         <div className="sm:col-span-2">
           <QuizInput
             label="Nome da empresa *"
@@ -98,7 +99,11 @@ export default function FinalFormScreen({ answers, updateAnswers, onSubmit, subm
               id={stateId}
               value={answers.state}
               aria-invalid={Boolean(errors.state)}
-              onChange={e => change('state', { state: e.target.value })}
+              onChange={e => {
+                // A cidade escolhida antes não pertence ao novo estado.
+                change('city', { city: '' });
+                change('state', { state: e.target.value });
+              }}
               className={`field w-full cursor-pointer appearance-none rounded-2xl px-5 py-4 pr-11 text-base ${answers.state ? 'text-ink' : 'text-ink-3'}`}
             >
               <option value="" disabled>Selecione o estado</option>
@@ -108,13 +113,11 @@ export default function FinalFormScreen({ answers, updateAnswers, onSubmit, subm
           </div>
           {errors.state && <p className="mt-2 text-error">{errors.state}</p>}
         </div>
-        <QuizInput
-          label="Cidade *"
-          placeholder="Ex: Teresina"
-          autoComplete="address-level2"
+        <CitySelect
+          uf={answers.state}
           value={answers.city}
           error={errors.city}
-          onChange={e => change('city', { city: capitalizeWords(e.target.value) })}
+          onChange={city => change('city', { city })}
         />
       </div>
 

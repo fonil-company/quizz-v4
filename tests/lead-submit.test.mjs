@@ -9,10 +9,10 @@ import * as net from 'node:net';
 
 const CRM_URL = 'https://crm.example.test/leads';
 const BACKUP_URL = 'https://backup.example.test/leads';
-const UMBRELLA_URL = 'https://crm-api.umbrellaecosystem.com.br/api/v1/webhooks/in/whin_HLnvMmJj21GqtYdP4rU0zmyQ3f1CPghY';
+const UMBRELLA_URL = 'https://crm-api.umbrellaecosystem.com.br/api/v1/webhooks/in/test-main-webhook';
 const UMBRELLA_EXTRA_URL = 'https://crm-api.umbrellaecosystem.com.br/api/v1/webhooks/in/test-extra-webhook';
-const SHEET_URL = 'https://script.google.com/macros/s/AKfycbzhbtWJlzQDEH6U9uPRJpCtcyUhahPJbv6QNtR_EW0dKRKxAXWlEMqP0oEX8p7fWwvfvg/exec';
-const FONIL_URL = 'https://crm.fonilgroup.com.br/api/webhooks/leads/cmpylrvkv000376i6bzhsl1lo';
+const SHEET_URL = 'https://script.google.com/macros/s/test-sheet/exec';
+const FONIL_URL = 'https://crm.fonilgroup.com.br/api/webhooks/leads/test-fonil-token';
 const payload = {
   event_id: 'test-lead-event',
   nome_completo: 'Test Lead',
@@ -61,6 +61,8 @@ function harness({ crm, backup, umbrella, umbrellaExtra, sheet, fonil, meta, api
       WEBHOOK_LEADS_URL: CRM_URL,
       WEBHOOK_SUPABASE_URL: BACKUP_URL,
       WEBHOOK_UMBRELLA_EXTRA_URL: UMBRELLA_EXTRA_URL,
+      WEBHOOK_FONIL_URL: FONIL_URL,
+      WEBHOOK_SHEET_URL: SHEET_URL,
       META_ACCESS_TOKEN: 'test-meta-access-token',
       NEXT_PUBLIC_META_PIXEL_ID: '123456789',
       META_GRAPH_API_VERSION: 'v26.0',
@@ -273,14 +275,34 @@ test('Meta test mode is optional and private credentials are never returned to t
   assert.ok(!JSON.stringify(h.apiResponses).includes('TEST_ONLY'));
 });
 
-test('Umbrella is the primary CRM when WEBHOOK_LEADS_URL is not set', async () => {
+test('Without WEBHOOK_LEADS_URL the lead is refused instead of being lost silently', async () => {
   for (const leadsUrl of [undefined, '', '  ']) {
-    const h = harness({ env: { WEBHOOK_LEADS_URL: leadsUrl, WEBHOOK_SUPABASE_URL: undefined } });
-    await h.submitLead(payload);
-    assert.equal(h.apiResponses[0].status, 200);
-    assert.deepEqual(h.webhookCalls.map(c => c.url), [UMBRELLA_URL, UMBRELLA_EXTRA_URL, SHEET_URL, FONIL_URL]);
-    assert.equal(h.pixelCalls.length, 1);
-    assert.equal(h.metaCalls.length, 1);
+    const h = harness({ env: { WEBHOOK_LEADS_URL: leadsUrl } });
+    await assert.rejects(h.submitLead(payload), /CRM did not confirm/);
+    assert.equal(h.apiResponses[0].status, 503);
+    assert.equal(h.webhookCalls.length, 0);
+    assert.equal(h.pixelCalls.length, 0);
+    assert.equal(h.metaCalls.length, 0);
+  }
+});
+
+test('Every configured destination receives the lead', async () => {
+  const h = harness({ env: { WEBHOOK_LEADS_URL: UMBRELLA_URL, WEBHOOK_SUPABASE_URL: undefined } });
+  await h.submitLead(payload);
+  assert.deepEqual(h.webhookCalls.map(c => c.url), [UMBRELLA_URL, UMBRELLA_EXTRA_URL, SHEET_URL, FONIL_URL]);
+});
+
+test('Missing Fonil CRM and sheet URLs do not block the lead', async () => {
+  const h = harness({ env: { WEBHOOK_FONIL_URL: undefined, WEBHOOK_SHEET_URL: '' } });
+  await h.submitLead(payload);
+  assert.equal(h.apiResponses[0].status, 200);
+  assert.deepEqual(h.webhookCalls.map(c => c.url), [CRM_URL, BACKUP_URL, UMBRELLA_EXTRA_URL]);
+});
+
+test('No webhook token is written in the source code', () => {
+  for (const file of ['../src/app/api/submit/route.ts', '../src/app/layout.tsx', '../.env.example', './lead-submit.test.mjs']) {
+    const source = readFileSync(new URL(file, import.meta.url), 'utf8');
+    assert.doesNotMatch(source, /whin_[A-Za-z0-9]{8}|macros\/s\/AK|webhooks\/leads\/cm[a-z0-9]{8}/);
   }
 });
 
@@ -300,7 +322,7 @@ test('Failure of the Umbrella CRM blocks both pixel and CAPI', async () => {
     () => Response.json({ success: false }),
     () => Response.json({ error: 'CRM unavailable' }, { status: 500 }),
   ]) {
-    const h = harness({ env: { WEBHOOK_LEADS_URL: undefined }, umbrella });
+    const h = harness({ env: { WEBHOOK_LEADS_URL: UMBRELLA_URL }, umbrella });
     await assert.rejects(h.submitLead(payload), /CRM did not confirm/);
     assert.equal(h.apiResponses[0].status, 502);
     assert.equal(h.pixelCalls.length, 0);
@@ -310,7 +332,7 @@ test('Failure of the Umbrella CRM blocks both pixel and CAPI', async () => {
 
 test('Secondary Supabase failure does not block the lead', async () => {
   const h = harness({
-    env: { WEBHOOK_LEADS_URL: undefined },
+    env: { WEBHOOK_LEADS_URL: UMBRELLA_URL },
     backup: () => Response.json({ error: 'down' }, { status: 500 }),
   });
   await h.submitLead(payload);

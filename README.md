@@ -45,15 +45,17 @@ Na hospedagem, configure as mesmas variáveis do ambiente local:
 
 | Variável | Finalidade |
 | --- | --- |
-| `WEBHOOK_LEADS_URL` | URL principal do CRM com o token do webhook. Tem prioridade quando configurada. |
+| `WEBHOOK_LEADS_URL` | Obrigatória. Endereço completo do webhook da Umbrella; sem ela, os cadastros são recusados. |
+| `WEBHOOK_FONIL_URL` | Endereço completo do webhook do CRM da Fonil. Sem ela, os leads não chegam nesse CRM. |
+| `WEBHOOK_SHEET_URL` | Endereço da planilha Google que espelha os leads. Sem ela, a planilha não recebe leads. |
 | `META_ACCESS_TOKEN` | Token privado da API de Conversões. |
 | `NEXT_PUBLIC_META_PIXEL_ID` | Mesmo pixel para o navegador e para a API de Conversões. |
 | `META_GRAPH_API_VERSION` | Versão da API Graph, atualmente `v26.0`. |
 | `META_TEST_EVENT_CODE` | Opcional, somente para validar eventos no painel de testes da Meta. |
-| `WEBHOOK_SUPABASE_URL` | CRM principal quando `WEBHOOK_LEADS_URL` não estiver configurada; destino secundário quando as duas URLs forem diferentes. |
+| `WEBHOOK_SUPABASE_URL` | Opcional. Destino secundário; falhas nele não bloqueiam o cadastro. |
 | `WEBHOOK_UMBRELLA_EXTRA_URL` | Opcional. Segundo webhook da Umbrella, que recebe todos os leads; falhas nele não bloqueiam o cadastro. |
 
-É necessário configurar pelo menos uma das URLs de webhook. A configuração existente do EasyPanel com apenas `WEBHOOK_SUPABASE_URL` é compatível. `META_ACCESS_TOKEN` ativa os eventos pelo servidor; sua ausência não bloqueia o cadastro no CRM nem o evento do pixel.
+Os endereços de webhook contêm tokens: ficam só nas variáveis de ambiente, nunca no código. `META_ACCESS_TOKEN` ativa os eventos pelo servidor; sua ausência não bloqueia o cadastro no CRM nem o evento do pixel.
 
 Depois de configurar as variáveis na hospedagem, faça um novo build e reinicie o serviço. O ID público do pixel é definido durante o build; os tokens são usados somente no servidor.
 

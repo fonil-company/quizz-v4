@@ -3,16 +3,7 @@ import { sendMetaLead } from './meta-conversions';
 
 export const runtime = 'nodejs';
 
-const UMBRELLA_WEBHOOK_URL =
-  'https://crm-api.umbrellaecosystem.com.br/api/v1/webhooks/in/whin_HLnvMmJj21GqtYdP4rU0zmyQ3f1CPghY';
-
-// Planilha Google que espelha os leads da Fonil; recebe o mesmo corpo enviado à Umbrella.
-const SHEET_WEBHOOK_URL =
-  'https://script.google.com/macros/s/AKfycbzhbtWJlzQDEH6U9uPRJpCtcyUhahPJbv6QNtR_EW0dKRKxAXWlEMqP0oEX8p7fWwvfvg/exec';
-
-// CRM da Fonil (empresa Fonil Group). Respostas do quiz vão para Observações; UTMs e fbp para Origem da campanha.
-const FONIL_CRM_WEBHOOK_URL =
-  'https://crm.fonilgroup.com.br/api/webhooks/leads/cmpylrvkv000376i6bzhsl1lo';
+// Os endereços dos CRMs e da planilha contêm tokens: ficam só nas variáveis de ambiente (ver .env.example).
 
 async function postWebhook(url: string, name: string, payload: Record<string, string>, origin?: string) {
   try {
@@ -52,13 +43,16 @@ function siteOrigin(req: NextRequest, pageUrl?: string) {
 
 export async function POST(req: NextRequest) {
   try {
-    // CRM principal: Umbrella, a menos que WEBHOOK_LEADS_URL aponte para outro.
-    const webhookUrl = process.env.WEBHOOK_LEADS_URL?.trim() || UMBRELLA_WEBHOOK_URL;
+    // CRM principal (Umbrella): sem a confirmação dele, o cadastro não é aceito.
+    const webhookUrl = process.env.WEBHOOK_LEADS_URL?.trim();
     const supabaseWebhookUrl = process.env.WEBHOOK_SUPABASE_URL?.trim();
     // Segundo webhook da Umbrella: recebe todos os leads; falhas aqui não bloqueiam o lead.
     const umbrellaExtraWebhookUrl = process.env.WEBHOOK_UMBRELLA_EXTRA_URL?.trim();
     // CRM da Fonil: recebe todos os leads; falhas aqui não bloqueiam o lead.
-    const fonilWebhookUrl = process.env.WEBHOOK_FONIL_URL?.trim() || FONIL_CRM_WEBHOOK_URL;
+    // Respostas do quiz vão para Observações; UTMs e fbp para Origem da campanha.
+    const fonilWebhookUrl = process.env.WEBHOOK_FONIL_URL?.trim();
+    // Planilha Google que espelha os leads; recebe o mesmo corpo enviado à Umbrella.
+    const sheetWebhookUrl = process.env.WEBHOOK_SHEET_URL?.trim();
 
     const body = await req.json();
     if (typeof body.event_id !== 'string' || !body.event_id.trim()) {
@@ -73,6 +67,16 @@ export async function POST(req: NextRequest) {
       console.log('[dev] Lead simulado, nada foi enviado.');
       return NextResponse.json({ success: true, crm_received: true, meta_sent: false });
     }
+
+    if (!webhookUrl) {
+      console.error('WEBHOOK_LEADS_URL is not configured: leads cannot be received.');
+      return NextResponse.json(
+        { success: false, crm_received: false, error: 'CRM not configured' },
+        { status: 503 },
+      );
+    }
+    if (!fonilWebhookUrl) console.error('WEBHOOK_FONIL_URL is not configured: lead not sent to the Fonil CRM.');
+    if (!sheetWebhookUrl) console.error('WEBHOOK_SHEET_URL is not configured: lead not sent to the sheet.');
 
     const raw: Record<string, string> = {
       // ── Campos padrão reconhecidos pelo CRM ──────────────────────────────
@@ -129,14 +133,14 @@ export async function POST(req: NextRequest) {
     if (nivelQualificacao) fonilPayload.nivel_qualificacao = nivelQualificacao;
     const payloadFor = (url: string) =>
       url === fonilWebhookUrl ? fonilPayload
-        : url.startsWith('https://crm-api.umbrellaecosystem.com.br/') || url === SHEET_WEBHOOK_URL ? umbrellaPayload
+        : url.startsWith('https://crm-api.umbrellaecosystem.com.br/') || url === sheetWebhookUrl ? umbrellaPayload
           : payload;
 
     const targets = [{ name: 'CRM', url: webhookUrl, payload: payloadFor(webhookUrl) }];
     const secondaryTargets = [
       { name: 'Supabase', url: supabaseWebhookUrl },
       { name: 'Umbrella (2º webhook)', url: umbrellaExtraWebhookUrl },
-      { name: 'Planilha', url: SHEET_WEBHOOK_URL },
+      { name: 'Planilha', url: sheetWebhookUrl },
       { name: 'CRM Fonil', url: fonilWebhookUrl },
     ];
     for (const { name, url } of secondaryTargets) {

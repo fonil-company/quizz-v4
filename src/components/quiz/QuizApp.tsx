@@ -28,9 +28,9 @@ const PROGRESS_STEPS = [1, 2, 3, 4, 5, 6, 8, 9, 11];
 
 const EXIT_MS = 180; // o CSS de .t-stagger.is-hiding termina em 200ms
 
-export default function QuizApp() {
+export default function QuizApp({ initialStep = 0 }: { initialStep?: number }) {
   const [state, setState] = useState<QuizState>(() => ({
-    currentStep: 0,
+    currentStep: initialStep,
     answers: INITIAL_ANSWERS,
     result: null,
     isSubmitting: false,
@@ -133,6 +133,7 @@ export default function QuizApp() {
 
   const step = state.currentStep;
   const inQuestions = step >= 1 && step <= 11;
+  const canGoBack = inQuestions && step > initialStep;
   const progressCurrent = PROGRESS_STEPS.filter(s => s <= step).length;
 
   const renderScreen = () => {
@@ -166,7 +167,7 @@ export default function QuizApp() {
       <div className="relative z-10 flex min-h-svh flex-col px-4">
         <header className="mx-auto mt-5 flex h-14 w-full max-w-5xl items-center justify-between gap-3 px-1 md:mt-8 md:px-5">
           <Logo />
-          {inQuestions ? (
+          {canGoBack ? (
             <button
               type="button"
               onClick={back}
