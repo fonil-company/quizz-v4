@@ -6,18 +6,6 @@ export const runtime = 'nodejs';
 const UMBRELLA_WEBHOOK_URL =
   'https://crm-api.umbrellaecosystem.com.br/api/v1/webhooks/in/whin_HLnvMmJj21GqtYdP4rU0zmyQ3f1CPghY';
 
-// Regra "Fonil Page" da Umbrella: recebe os leads da página institucional no lugar da regra do quiz.
-// Não é segredo: ela só aceita envios dos domínios liberados no painel da Umbrella.
-const UMBRELLA_PAGE_WEBHOOK_URL =
-  'https://crm-api.umbrellaecosystem.com.br/api/v1/webhooks/in/e12525ad-8230-4e9a-8551-3092a4c17adb';
-
-// Endereços da página institucional, que envia o cadastro para esta mesma rota.
-const PAGE_ORIGINS = [
-  'https://www.fonilgroup.com.br',
-  'https://fonilgroup.com.br',
-  'https://fonil-fonil-page-bio.hqzrjv.easypanel.host',
-];
-
 // Planilha Google que espelha os leads da Fonil; recebe o mesmo corpo enviado à Umbrella.
 const SHEET_WEBHOOK_URL =
   'https://script.google.com/macros/s/AKfycbzhbtWJlzQDEH6U9uPRJpCtcyUhahPJbv6QNtR_EW0dKRKxAXWlEMqP0oEX8p7fWwvfvg/exec';
@@ -144,25 +132,18 @@ export async function POST(req: NextRequest) {
         : url.startsWith('https://crm-api.umbrellaecosystem.com.br/') || url === SHEET_WEBHOOK_URL ? umbrellaPayload
           : payload;
 
-    // A Umbrella só aceita envios de domínios liberados no painel, identificados pelo Origin.
-    const origin = siteOrigin(req, payload.url_pagina);
-    // Lead da página institucional: troca a regra do quiz pela regra da página.
-    const fromPage = Boolean(origin && PAGE_ORIGINS.includes(origin));
-    const ruleFor = (url: string) =>
-      fromPage && url === UMBRELLA_WEBHOOK_URL ? UMBRELLA_PAGE_WEBHOOK_URL : url;
-
-    const mainUrl = ruleFor(webhookUrl);
-    const targets = [{ name: 'CRM', url: mainUrl, payload: payloadFor(mainUrl) }];
+    const targets = [{ name: 'CRM', url: webhookUrl, payload: payloadFor(webhookUrl) }];
     const secondaryTargets = [
       { name: 'Supabase', url: supabaseWebhookUrl },
       { name: 'Umbrella (2º webhook)', url: umbrellaExtraWebhookUrl },
       { name: 'Planilha', url: SHEET_WEBHOOK_URL },
       { name: 'CRM Fonil', url: fonilWebhookUrl },
     ];
-    for (const { name, url: configuredUrl } of secondaryTargets) {
-      const url = configuredUrl && ruleFor(configuredUrl);
+    for (const { name, url } of secondaryTargets) {
       if (url && !targets.some(t => t.url === url)) targets.push({ name, url, payload: payloadFor(url) });
     }
+    // A Umbrella só aceita envios de domínios liberados no painel, identificados pelo Origin.
+    const origin = siteOrigin(req, payload.url_pagina);
     const [crmReceived] = await Promise.all(targets.map(t => postWebhook(t.url, t.name, t.payload, origin)));
 
     if (!crmReceived) {
