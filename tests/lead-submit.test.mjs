@@ -11,6 +11,7 @@ const CRM_URL = 'https://crm.example.test/leads';
 const BACKUP_URL = 'https://backup.example.test/leads';
 const UMBRELLA_URL = 'https://crm-api.umbrellaecosystem.com.br/api/v1/webhooks/in/whin_HLnvMmJj21GqtYdP4rU0zmyQ3f1CPghY';
 const UMBRELLA_EXTRA_URL = 'https://crm-api.umbrellaecosystem.com.br/api/v1/webhooks/in/test-extra-webhook';
+const UMBRELLA_PAGE_URL = 'https://crm-api.umbrellaecosystem.com.br/api/v1/webhooks/in/e12525ad-8230-4e9a-8551-3092a4c17adb';
 const SHEET_URL = 'https://script.google.com/macros/s/AKfycbzhbtWJlzQDEH6U9uPRJpCtcyUhahPJbv6QNtR_EW0dKRKxAXWlEMqP0oEX8p7fWwvfvg/exec';
 const FONIL_URL = 'https://crm.fonilgroup.com.br/api/webhooks/leads/cmpylrvkv000376i6bzhsl1lo';
 const payload = {
@@ -51,7 +52,7 @@ function loadModule(relativePath, globals) {
   return compiledModule.exports;
 }
 
-function harness({ crm, backup, umbrella, umbrellaExtra, sheet, fonil, meta, apiResponse, pixel, missingPixel = false, env = {}, requestHeaders = {} } = {}) {
+function harness({ crm, backup, umbrella, umbrellaPage, umbrellaExtra, sheet, fonil, meta, apiResponse, pixel, missingPixel = false, env = {}, requestHeaders = {} } = {}) {
   const pixelCalls = [];
   const webhookCalls = [];
   const apiResponses = [];
@@ -75,6 +76,7 @@ function harness({ crm, backup, umbrella, umbrellaExtra, sheet, fonil, meta, api
       if (url === CRM_URL) return crm ? crm() : Response.json({ success: true });
       if (url === BACKUP_URL) return backup ? backup() : Response.json({ success: true });
       if (url === UMBRELLA_URL) return umbrella ? umbrella() : Response.json({ success: true });
+      if (url === UMBRELLA_PAGE_URL) return umbrellaPage ? umbrellaPage() : Response.json({ success: true });
       if (url === UMBRELLA_EXTRA_URL) return umbrellaExtra ? umbrellaExtra() : Response.json({ success: true });
       if (url === SHEET_URL) return sheet ? sheet() : new Response('OK');
       if (url === FONIL_URL) return fonil ? fonil() : Response.json({ ok: true, action: 'created' });
@@ -293,6 +295,44 @@ test('Umbrella receives the lead with its attribution fields', async () => {
   assert.equal(call.payload.landingUrl, payload.url_pagina);
   const backupCall = h.webhookCalls.find(c => c.url === BACKUP_URL);
   assert.equal(backupCall.payload.browserEventId, undefined);
+});
+
+test('Leads from the institutional page go to its own Umbrella rule instead of the quiz rule', async () => {
+  for (const origin of ['https://www.fonilgroup.com.br', 'https://fonil-fonil-page-bio.hqzrjv.easypanel.host']) {
+    const h = harness({ env: { WEBHOOK_LEADS_URL: undefined, WEBHOOK_SUPABASE_URL: undefined }, requestHeaders: { origin } });
+    await h.submitLead({ ...payload, url_pagina: `${origin}/` });
+    assert.deepEqual(h.webhookCalls.map(c => c.url), [UMBRELLA_PAGE_URL, UMBRELLA_EXTRA_URL, SHEET_URL, FONIL_URL]);
+    assert.equal(h.webhookCalls[0].headers.Origin, origin);
+    assert.equal(h.webhookCalls[0].payload.browserEventId, payload.event_id);
+  }
+});
+
+test('The page rule also replaces the quiz rule when it is the second Umbrella webhook', async () => {
+  const h = harness({ env: { WEBHOOK_UMBRELLA_EXTRA_URL: UMBRELLA_URL }, requestHeaders: { origin: 'https://www.fonilgroup.com.br' } });
+  await h.submitLead(payload);
+  const urls = h.webhookCalls.map(c => c.url);
+  assert.ok(urls.includes(UMBRELLA_PAGE_URL));
+  assert.ok(!urls.includes(UMBRELLA_URL));
+});
+
+test('Quiz leads keep using the quiz rule, including other subdomains', async () => {
+  for (const origin of ['https://v3.fonilgroup.com.br', 'https://fonil-quiz-v4.hqzrjv.easypanel.host']) {
+    const h = harness({ env: { WEBHOOK_LEADS_URL: undefined }, requestHeaders: { origin } });
+    await h.submitLead(payload);
+    const urls = h.webhookCalls.map(c => c.url);
+    assert.ok(urls.includes(UMBRELLA_URL));
+    assert.ok(!urls.includes(UMBRELLA_PAGE_URL));
+  }
+});
+
+test('Failure of the page rule is reported so the visitor can try again', async () => {
+  const h = harness({
+    env: { WEBHOOK_LEADS_URL: undefined },
+    umbrellaPage: () => Response.json({ success: false }),
+    requestHeaders: { origin: 'https://www.fonilgroup.com.br' },
+  });
+  await assert.rejects(h.submitLead(payload), /CRM did not confirm/);
+  assert.equal(h.apiResponses[0].status, 502);
 });
 
 test('Failure of the Umbrella CRM blocks both pixel and CAPI', async () => {
