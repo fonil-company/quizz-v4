@@ -77,6 +77,7 @@ function harness({ crm, backup, umbrella, umbrellaExtra, sheet, fonil, meta, api
       if (url === CRM_URL) return crm ? crm() : Response.json({ success: true });
       if (url === BACKUP_URL) return backup ? backup() : Response.json({ success: true });
       if (url === UMBRELLA_URL) return umbrella ? umbrella() : Response.json({ success: true });
+      if (url.endsWith("/test-page-rule")) return Response.json({ success: true });
       if (url === UMBRELLA_EXTRA_URL) return umbrellaExtra ? umbrellaExtra() : Response.json({ success: true });
       if (url === SHEET_URL) return sheet ? sheet() : new Response('OK');
       if (url === FONIL_URL) return fonil ? fonil() : Response.json({ ok: true, action: 'created' });
@@ -415,4 +416,33 @@ test('Failure of the Fonil CRM does not block the lead', async () => {
     assert.equal(h.apiResponses[0].status, 200);
     assert.equal(h.pixelCalls.length, 1);
   }
+});
+
+const PAGE_RULE_URL = 'https://crm-api.umbrellaecosystem.com.br/api/v1/webhooks/in/test-page-rule';
+const pagePayload = { ...payload, url_pagina: 'https://quiz.example.test/?origem=fonil-page&utm_source=ig' };
+
+test('Leads from the Fonil page go to the Fonil Page rule instead of the quiz rule', async () => {
+  const h = harness({ env: { WEBHOOK_LEADS_URL: UMBRELLA_URL, WEBHOOK_LEADS_PAGE_URL: PAGE_RULE_URL } });
+  await h.submitLead(pagePayload);
+  assert.equal(h.apiResponses[0].status, 200);
+  const urls = h.webhookCalls.map(c => c.url);
+  assert.ok(urls.includes(PAGE_RULE_URL));
+  assert.ok(!urls.includes(UMBRELLA_URL));
+  for (const c of h.webhookCalls) assert.equal(c.payload.origem_lead, 'Página Fonil');
+});
+
+test('Quiz leads keep the quiz rule and are marked as Quiz', async () => {
+  const h = harness({ env: { WEBHOOK_LEADS_URL: UMBRELLA_URL, WEBHOOK_LEADS_PAGE_URL: PAGE_RULE_URL } });
+  await h.submitLead(payload);
+  const urls = h.webhookCalls.map(c => c.url);
+  assert.ok(urls.includes(UMBRELLA_URL));
+  assert.ok(!urls.includes(PAGE_RULE_URL));
+  for (const c of h.webhookCalls) assert.equal(c.payload.origem_lead, 'Quiz');
+});
+
+test('Without the Fonil Page rule, page leads still reach the quiz rule marked as Página Fonil', async () => {
+  const h = harness({ env: { WEBHOOK_LEADS_URL: UMBRELLA_URL } });
+  await h.submitLead(pagePayload);
+  const call = h.webhookCalls.find(c => c.url === UMBRELLA_URL);
+  assert.equal(call.payload.origem_lead, 'Página Fonil');
 });

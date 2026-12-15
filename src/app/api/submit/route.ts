@@ -41,10 +41,23 @@ function siteOrigin(req: NextRequest, pageUrl?: string) {
   }
 }
 
+// Os botões da página da Fonil abrem o quiz com ?origem=fonil-page, que fica na url_pagina do cadastro.
+function cameFromPage(pageUrl: unknown) {
+  if (typeof pageUrl !== 'string') return false;
+  try {
+    return new URL(pageUrl).searchParams.get('origem') === 'fonil-page';
+  } catch {
+    return false;
+  }
+}
+
 export async function POST(req: NextRequest) {
   try {
     // CRM principal (Umbrella): sem a confirmação dele, o cadastro não é aceito.
     const webhookUrl = process.env.WEBHOOK_LEADS_URL?.trim();
+    // Regra "Fonil Page" da Umbrella: recebe, no lugar da regra do quiz, os leads que vieram dos botões
+    // da página da Fonil (eles chegam com ?origem=fonil-page). Sem ela, vão para a regra do quiz.
+    const pageWebhookUrl = process.env.WEBHOOK_LEADS_PAGE_URL?.trim();
     const supabaseWebhookUrl = process.env.WEBHOOK_SUPABASE_URL?.trim();
     // Segundo webhook da Umbrella: recebe todos os leads; falhas aqui não bloqueiam o lead.
     const umbrellaExtraWebhookUrl = process.env.WEBHOOK_UMBRELLA_EXTRA_URL?.trim();
@@ -78,6 +91,8 @@ export async function POST(req: NextRequest) {
     if (!fonilWebhookUrl) console.error('WEBHOOK_FONIL_URL is not configured: lead not sent to the Fonil CRM.');
     if (!sheetWebhookUrl) console.error('WEBHOOK_SHEET_URL is not configured: lead not sent to the sheet.');
 
+    const fromPage = cameFromPage(body.url_pagina);
+
     const raw: Record<string, string> = {
       // ── Campos padrão reconhecidos pelo CRM ──────────────────────────────
       phone:          body.whatsapp_limpo      ?? '',
@@ -89,6 +104,7 @@ export async function POST(req: NextRequest) {
       pipeline_stage: body.nivel_qualificacao  ?? '',
 
       // ── Campos extras → vão automaticamente para Observações no CRM ──────
+      origem_lead:              fromPage ? 'Página Fonil' : 'Quiz',
       empresa:                  body.empresa                ?? '',
       cargo:                    body.cargo                  ?? '',
       resultado_diagnostico:    body.resultado_diagnostico  ?? '',
@@ -136,7 +152,8 @@ export async function POST(req: NextRequest) {
         : url.startsWith('https://crm-api.umbrellaecosystem.com.br/') || url === sheetWebhookUrl ? umbrellaPayload
           : payload;
 
-    const targets = [{ name: 'CRM', url: webhookUrl, payload: payloadFor(webhookUrl) }];
+    const mainUrl = fromPage && pageWebhookUrl ? pageWebhookUrl : webhookUrl;
+    const targets = [{ name: 'CRM', url: mainUrl, payload: payloadFor(mainUrl) }];
     const secondaryTargets = [
       { name: 'Supabase', url: supabaseWebhookUrl },
       { name: 'Umbrella (2º webhook)', url: umbrellaExtraWebhookUrl },

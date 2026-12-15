@@ -46,6 +46,7 @@ Na hospedagem, configure as mesmas variáveis do ambiente local:
 | Variável | Finalidade |
 | --- | --- |
 | `WEBHOOK_LEADS_URL` | Obrigatória. Endereço completo do webhook da Umbrella; sem ela, os cadastros são recusados. |
+| `WEBHOOK_LEADS_PAGE_URL` | Opcional. Webhook da regra "Fonil Page" da Umbrella. Os leads que vêm dos botões da página da Fonil (`?origem=fonil-page`) vão para ela no lugar da regra do quiz. Todo lead leva o campo `origem_lead` (`Página Fonil` ou `Quiz`). |
 | `WEBHOOK_FONIL_URL` | Endereço completo do webhook do CRM da Fonil. Sem ela, os leads não chegam nesse CRM. |
 | `WEBHOOK_SHEET_URL` | Endereço da planilha Google que espelha os leads. Sem ela, a planilha não recebe leads. |
 | `META_ACCESS_TOKEN` | Token privado da API de Conversões. |
