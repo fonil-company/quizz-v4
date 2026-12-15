@@ -28,6 +28,8 @@ export interface QuizAnswers {
   repurchase: string;
   // Step 14
   capacity: string;
+  // Time de vendas interno (Sim/Não)
+  salesTeam: string;
   // Step 15
   objective: string;
   // Step 16
@@ -68,6 +70,7 @@ export const INITIAL_ANSWERS: QuizAnswers = {
   trackSales: '',
   repurchase: '',
   capacity: '',
+  salesTeam: '',
   objective: '',
   companyName: '',
   whatsapp: '',

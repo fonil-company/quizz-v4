@@ -1,6 +1,6 @@
-import { CLIENT_SOURCE, MARKETING, OPERATION_TYPE, REVENUE, ROLE, SEGMENT } from './labels';
+import { CLIENT_SOURCE, MARKETING, OPERATION_TYPE, REVENUE, ROLE, SALES_TEAM, SEGMENT } from './labels';
 
-export type AnswerKey = 'role' | 'operationType' | 'segment' | 'revenue' | 'clientSource' | 'marketing';
+export type AnswerKey = 'role' | 'operationType' | 'segment' | 'revenue' | 'clientSource' | 'marketing' | 'salesTeam';
 
 export interface Question {
   field: AnswerKey;
@@ -70,4 +70,11 @@ export const MARKETING_QUESTION: Question = {
   field: 'marketing',
   title: 'Sua empresa já investe em *marketing ou anúncios* para gerar oportunidades comerciais?',
   options: toOptions(MARKETING),
+};
+
+export const SALES_TEAM_QUESTION: Question = {
+  field: 'salesTeam',
+  title: 'Você possui *time de vendas interno*?',
+  options: toOptions(SALES_TEAM),
+  columns: 2,
 };

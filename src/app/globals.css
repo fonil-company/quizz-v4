@@ -189,8 +189,6 @@ input:-webkit-autofill:focus {
 .field:focus { outline: none; border-color: var(--green); box-shadow: 0 0 0 3px var(--green-dim); }
 .field[aria-invalid="true"] { border-color: var(--error); }
 
-.snap-row { scrollbar-width: none; }
-.snap-row::-webkit-scrollbar { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

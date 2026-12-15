@@ -86,6 +86,11 @@ const REPURCHASE: Record<string, string> = {
   dont_know: 'Não sei dizer',
 };
 
+const SALES_TEAM: Record<string, string> = {
+  sim: 'Sim',
+  nao: 'Não',
+};
+
 const CAPACITY: Record<string, string> = {
   yes_team_process: 'Sim, temos equipe e processo',
   yes_need_organize: 'Sim, mas precisaríamos organizar melhor',
@@ -123,4 +128,4 @@ function label(map: Record<string, string>, value: string, fallback = value): st
   return map[value] ?? fallback;
 }
 
-export { label, OPERATION_TYPE, SEGMENT, AUDIENCE, REVENUE, WHATSAPP_USAGE, COMMERCIAL_SIZE, CLIENT_SOURCE, MARKETING, TRACK_SALES, REPURCHASE, CAPACITY, OBJECTIVE, RESULT, ROLE };
+export { label, OPERATION_TYPE, SEGMENT, AUDIENCE, REVENUE, WHATSAPP_USAGE, COMMERCIAL_SIZE, CLIENT_SOURCE, MARKETING, TRACK_SALES, REPURCHASE, CAPACITY, SALES_TEAM, OBJECTIVE, RESULT, ROLE };

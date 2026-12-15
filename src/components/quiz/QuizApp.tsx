@@ -7,8 +7,8 @@ import { calculateResult, getQualificationLevel } from '@/lib/scoring';
 import { getUTMParams, generateEventId } from '@/lib/utils';
 import { stepPath } from '@/lib/step-url';
 import { submitLead } from '@/lib/lead-submit';
-import { ROLE_QUESTION, OPERATION_QUESTION, SEGMENT_QUESTION, REVENUE_QUESTION, SOURCE_QUESTION, MARKETING_QUESTION, type Question } from '@/lib/questions';
-import { label, OPERATION_TYPE, SEGMENT, AUDIENCE, REVENUE, WHATSAPP_USAGE, COMMERCIAL_SIZE, CLIENT_SOURCE, MARKETING, TRACK_SALES, REPURCHASE, CAPACITY, OBJECTIVE, RESULT, ROLE } from '@/lib/labels';
+import { ROLE_QUESTION, OPERATION_QUESTION, SEGMENT_QUESTION, REVENUE_QUESTION, SOURCE_QUESTION, MARKETING_QUESTION, SALES_TEAM_QUESTION, type Question } from '@/lib/questions';
+import { label, OPERATION_TYPE, SEGMENT, AUDIENCE, REVENUE, WHATSAPP_USAGE, COMMERCIAL_SIZE, CLIENT_SOURCE, MARKETING, TRACK_SALES, REPURCHASE, CAPACITY, SALES_TEAM, OBJECTIVE, RESULT, ROLE } from '@/lib/labels';
 
 import Backdrop from './Backdrop';
 import Logo from './Logo';
@@ -18,13 +18,12 @@ import NameScreen from './screens/NameScreen';
 import PhoneScreen from './screens/PhoneScreen';
 import ChoiceScreen from './screens/ChoiceScreen';
 import InfoScreen from './screens/InfoScreen';
-import SocialProofScreen from './screens/SocialProofScreen';
 import FinalFormScreen from './screens/FinalFormScreen';
 import ProcessingScreen from './screens/ProcessingScreen';
 import ResultScreen from './screens/ResultScreen';
 
-// Steps: 0=welcome, 1=name, 2=phone, 3=role, 4-9=questions/info, 10=social proof break, 11=form, 12=processing, 13=result
-const PROGRESS_STEPS = [1, 2, 3, 4, 5, 6, 8, 9, 11];
+// Steps: 0=welcome, 1=name, 2=phone, 3=role, 4-9=questions/info, 10=sales team, 11=form, 12=processing, 13=result
+const PROGRESS_STEPS = [1, 2, 3, 4, 5, 6, 8, 9, 10, 11];
 
 const EXIT_MS = 180; // o CSS de .t-stagger.is-hiding termina em 200ms
 
@@ -102,6 +101,7 @@ export default function QuizApp({ initialStep = 0 }: { initialStep?: number }) {
       rastreio_vendas: label(TRACK_SALES, state.answers.trackSales),
       recompra: label(REPURCHASE, state.answers.repurchase),
       capacidade: label(CAPACITY, state.answers.capacity),
+      time_vendas_interno: label(SALES_TEAM, state.answers.salesTeam),
       objetivo: label(OBJECTIVE, state.answers.objective),
       // Result
       resultado_diagnostico: label(RESULT, result),
@@ -152,7 +152,7 @@ export default function QuizApp({ initialStep = 0 }: { initialStep?: number }) {
       case 7: return <InfoScreen {...props} />;
       case 8: return choice(SOURCE_QUESTION);
       case 9: return choice(MARKETING_QUESTION);
-      case 10: return <SocialProofScreen {...props} />;
+      case 10: return choice(SALES_TEAM_QUESTION);
       case 11: return <FinalFormScreen answers={props.answers} updateAnswers={updateAnswers} onSubmit={submitAndShowResult} submitError={submissionError} />;
       case 12: return <ProcessingScreen firstName={state.answers.firstName} />;
       case 13: return <ResultScreen firstName={state.answers.firstName} />;

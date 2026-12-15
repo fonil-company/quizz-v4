@@ -393,13 +393,14 @@ test('Failure of the Google Sheet mirror does not block the lead', async () => {
 
 test('The Fonil CRM receives every lead, with the ICP level in the notes instead of the pipeline stage', async () => {
   const h = harness();
-  await h.submitLead({ ...payload, nivel_qualificacao: 'ICP Forte - Pronta para um Novo Canal', segmento: 'Distribuidora' });
+  await h.submitLead({ ...payload, nivel_qualificacao: 'ICP Forte - Pronta para um Novo Canal', segmento: 'Distribuidora', time_vendas_interno: 'Sim' });
   const call = h.webhookCalls.find(c => c.url === FONIL_URL);
   assert.equal(call.payload.phone, payload.whatsapp_limpo);
   assert.equal(call.payload.name, payload.nome_completo);
   assert.equal(call.payload.city, payload.cidade);
   assert.equal(call.payload.state, payload.estado);
   assert.equal(call.payload.segmento, 'Distribuidora');
+  assert.equal(call.payload.time_vendas_interno, 'Sim');
   assert.equal(call.payload.utm_source, payload.utm_source);
   assert.equal(call.payload.nivel_qualificacao, 'ICP Forte - Pronta para um Novo Canal');
   assert.equal(call.payload.pipeline_stage, undefined);

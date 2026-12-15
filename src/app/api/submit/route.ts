@@ -119,6 +119,7 @@ export async function POST(req: NextRequest) {
       rastreio_vendas:          body.rastreio_vendas        ?? '',
       recompra:                 body.recompra               ?? '',
       capacidade_atendimento:   body.capacidade             ?? '',
+      time_vendas_interno:      body.time_vendas_interno    ?? '',
       objetivo_principal:       body.objetivo               ?? '',
       utm_source:               body.utm_source             ?? '',
       utm_medium:               body.utm_medium             ?? '',
